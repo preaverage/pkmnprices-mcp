@@ -66,6 +66,12 @@ Each item in a list costs one credit and a single card or set costs one. Empty r
 
 When a request needs a higher plan or the day's credits run out, the tool returns the API's error code and a link to the matching docs page, so the assistant can tell you what happened.
 
+## Try it on Glama
+
+[![PkmnPrices MCP server](https://glama.ai/mcp/servers/preaverage/pkmnprices-mcp/badges/score.svg)](https://glama.ai/mcp/servers/preaverage/pkmnprices-mcp)
+
+The server's [Glama listing](https://glama.ai/mcp/servers/preaverage/pkmnprices-mcp) shows every tool and its quality score, and you can call the tools from [MCP Inspector](https://glama.ai/mcp/inspector) before installing anything.
+
 ## Example prompts
 
 - "What's a Near Mint Charizard ex 199/165 from 151 worth on TCGplayer right now?"
