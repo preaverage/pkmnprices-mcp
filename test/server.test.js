@@ -96,6 +96,27 @@ test("card and sealed results carry a TCGplayer product link", async () => {
   assert.equal(box.tcgplayer_url, "https://www.tcgplayer.com/product/593355");
 });
 
+test("search_sealed passes barcode through and get_sealed returns barcodes", async () => {
+  const { client, calls } = fakeClient({
+    sealed: {
+      list: (...args) => {
+        calls.push(["sealed.list", ...args]);
+        return Promise.resolve({ data: [{ id: 7 }, { id: 8 }] });
+      },
+      get: () => Promise.resolve({ id: 7, barcodes: ["0820650853500"], prices: [] }),
+    },
+  });
+  const mcp = await connect(client);
+  const read = async (name, args) => JSON.parse((await mcp.callTool({ name, arguments: args })).content[0].text);
+
+  const list = await read("search_sealed", { barcode: "820650-853500" });
+  assert.deepEqual(calls, [["sealed.list", { barcode: "820650-853500", per_page: 10 }]]);
+  assert.deepEqual(list.data.map((p) => p.id), [7, 8]);
+
+  const box = await read("get_sealed", { sealed_id: 7 });
+  assert.deepEqual(box.barcodes, ["0820650853500"]);
+});
+
 test("card_listings routes by marketplace", async () => {
   const { client, calls } = fakeClient();
   const mcp = await connect(client);

@@ -270,10 +270,14 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Search sealed products",
       description:
-        "Find sealed products such as booster boxes and Elite Trainer Boxes by name or set. Call get_sealed with an id for prices. Pro plan and up." + LINKS,
+        "Find sealed products such as booster boxes and Elite Trainer Boxes by name, set or barcode. Call get_sealed with an id for prices. Pro plan and up." + LINKS,
       inputSchema: {
         name: z.string().optional().describe("Substring of the product name."),
         set_id: z.number().int().optional().describe("Only products from this set."),
+        barcode: z
+          .string()
+          .optional()
+          .describe("UPC or EAN from the box, as scanned; can match several products. Not with min_price, max_price or sort."),
         language,
         currency,
         min_price: minPrice,
@@ -293,7 +297,7 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Get sealed product prices",
       description:
-        "One sealed product (booster box, Elite Trainer Box, bundle and so on) by id: name, set, image and its current market prices, TCGplayer in USD and Cardmarket in EUR, each row with its source and currency. " +
+        "One sealed product (booster box, Elite Trainer Box, bundle and so on) by id: name, set, image, barcodes (GTIN-13) and its current market prices, TCGplayer in USD and Cardmarket in EUR, each row with its source and currency. " +
         "Find the id with search_sealed. Use it for what a product is worth today; for its trend over time use sealed_price_history. " +
         "Costs one credit; an unknown id returns a not-found error. Pro plan and up." + LINKS,
       inputSchema: { sealed_id: id("sealed product"), currency },
