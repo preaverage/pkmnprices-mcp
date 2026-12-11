@@ -3,7 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PkmnPricesError, type PkmnPrices } from "@pkmnprices/sdk";
 import { z } from "zod";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 // Every item in a response's `data` array costs one credit, so list tools
 // default to a small page. The model can ask for more when it needs them.
