@@ -3,7 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PkmnPricesError, type PkmnPrices } from "@pkmnprices/sdk";
 import { z } from "zod";
 
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 
 // Every item in a response's `data` array costs one credit, so list tools
 // default to a small page. The model can ask for more when it needs them.
@@ -147,7 +147,9 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Card price history",
       description:
-        "Daily market price history for a card, up to 365 days, by condition and variant. Pro plan and up.",
+        "Daily market price history for a card, up to 365 days: one row per day, source, condition and variant, with avg, low and high in the row's currency. " +
+        "Use it for trends over time; for today's price use get_card, and for what single copies sold for use card_sold_comps. " +
+        "Costs one credit per row returned, so ask for the period you need. Pro plan and up.",
       inputSchema: {
         card_id: id("card"),
         period,
@@ -166,8 +168,10 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Sold eBay comps for a card",
       description:
-        "Individual sold eBay sales of a card, graded and ungraded, with grader, grade, price, currency and sale date. " +
-        "Comps are single sales, not market prices. Pro plan and up.",
+        "Individual sold eBay sales of a card, newest first: title, price, currency, sale type (auction, fixed price or accepted Best Offer), seller country, grader, grade, sold_at and the eBay listing URL. " +
+        "Use it for what a graded or raw copy actually sold for; comps are single sales, so summarize them (median, range, dates) rather than quoting one. " +
+        "For daily market prices use card_price_history; for copies for sale now use card_listings. " +
+        "Costs one credit per sale returned; pass cursor from the previous response to page. Pro plan and up.",
       inputSchema: {
         card_id: id("card"),
         graded: z.boolean().optional().describe("true for graded slabs only, false for raw cards only."),
@@ -191,8 +195,10 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Live marketplace offers for a card",
       description:
-        "Current seller offers for a card on TCGplayer (USD) or Cardmarket (EUR), cheapest first by default. Pro plan and up. " +
-        "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_card instead.",
+        "Copies for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment on Cardmarket. " +
+        "Use it for the cheapest available copy or what sellers ask; asks are not sales, so for sold prices use card_sold_comps. " +
+        "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_card instead. " +
+        "Costs one credit per offer returned; pass cursor from the previous response to page. Pro plan and up.",
       inputSchema: {
         card_id: id("card"),
         marketplace: z.enum(["tcgplayer", "cardmarket"]),
@@ -218,7 +224,10 @@ export function createServer(client: PkmnPrices): McpServer {
     "card_population",
     {
       title: "Graded population",
-      description: "PSA, BGS, SGC and CGC population counts by grade for a card. Pro plan and up.",
+      description:
+        "How many copies of a card PSA, BGS, SGC and CGC have graded, per variant: total population, counts per grader and per grade, gem rate, pristine and black label counts, and when the population last changed. " +
+        "Use it for scarcity questions such as how many PSA 10s exist; it holds no prices, so pair it with card_sold_comps for what a grade sells for. " +
+        "A card with no graded copies on record returns an empty variants list. Costs one credit. Pro plan and up.",
       inputSchema: {
         card_id: id("card"),
         variant: z.string().optional().describe('Only this variant, e.g. "Reverse Holofoil".'),
@@ -249,7 +258,7 @@ export function createServer(client: PkmnPrices): McpServer {
     "get_set",
     {
       title: "Get set",
-      description: "One set by id, with its card count. Costs one credit.",
+      description: "One set by id: name, language and card count. Use it after search_sets when you need the set's details; to list its cards use search_cards with set_id. Costs one credit.",
       inputSchema: { set_id: id("set") },
       annotations: READ_ONLY,
     },
@@ -283,7 +292,10 @@ export function createServer(client: PkmnPrices): McpServer {
     "get_sealed",
     {
       title: "Get sealed product prices",
-      description: "One sealed product with its current TCGplayer and Cardmarket market prices. Pro plan and up." + LINKS,
+      description:
+        "One sealed product (booster box, Elite Trainer Box, bundle and so on) by id: name, set, image and its current market prices, TCGplayer in USD and Cardmarket in EUR, each row with its source and currency. " +
+        "Find the id with search_sealed. Use it for what a product is worth today; for its trend over time use sealed_price_history. " +
+        "Costs one credit; an unknown id returns a not-found error. Pro plan and up." + LINKS,
       inputSchema: { sealed_id: id("sealed product"), currency },
       annotations: READ_ONLY,
     },
@@ -294,7 +306,9 @@ export function createServer(client: PkmnPrices): McpServer {
     "sealed_price_history",
     {
       title: "Sealed product price history",
-      description: "Daily market price history for a sealed product, up to 365 days. Pro plan and up.",
+      description:
+        "Daily market price history for a sealed product, up to 365 days: one row per day with source, avg, low and high in the row's currency. " +
+        "Use it for trends over time; for today's price use get_sealed. Costs one credit per row returned, so ask for the period you need. Pro plan and up.",
       inputSchema: {
         sealed_id: id("sealed product"),
         period,
