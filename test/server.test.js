@@ -73,6 +73,29 @@ test("search_cards sends a small default page and no undefined params", async ()
   assert.match(res.content[0].text, /Pikachu/);
 });
 
+test("card and sealed results carry a TCGplayer product link", async () => {
+  const { client } = fakeClient({
+    cards: {
+      list: () => Promise.resolve({ data: [{ id: 1, tcg_player_id: 451834 }, { id: 2, tcg_player_id: null }] }),
+      get: () => Promise.resolve({ id: 1, tcg_player_id: 451834, cardmarket_url: "https://www.cardmarket.com/x" }),
+    },
+    sealed: { get: () => Promise.resolve({ id: 572, tcg_player_id: 593355 }) },
+  });
+  const mcp = await connect(client);
+  const read = async (name, args) => JSON.parse((await mcp.callTool({ name, arguments: args })).content[0].text);
+
+  const list = await read("search_cards", { name: "Lugia V" });
+  assert.equal(list.data[0].tcgplayer_url, "https://www.tcgplayer.com/product/451834");
+  assert.equal("tcgplayer_url" in list.data[1], false);
+
+  const card = await read("get_card", { card_id: 1 });
+  assert.equal(card.tcgplayer_url, "https://www.tcgplayer.com/product/451834");
+  assert.equal(card.cardmarket_url, "https://www.cardmarket.com/x");
+
+  const box = await read("get_sealed", { sealed_id: 572 });
+  assert.equal(box.tcgplayer_url, "https://www.tcgplayer.com/product/593355");
+});
+
 test("card_listings routes by marketplace", async () => {
   const { client, calls } = fakeClient();
   const mcp = await connect(client);

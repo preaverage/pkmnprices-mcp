@@ -3,7 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PkmnPricesError, type PkmnPrices } from "@pkmnprices/sdk";
 import { z } from "zod";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2";
 
 // Every item in a response's `data` array costs one credit, so list tools
 // default to a small page. The model can ask for more when it needs them.
@@ -78,6 +78,26 @@ async function run(call: () => Promise<unknown>): Promise<CallToolResult> {
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: true } as const;
 
+// The API returns cardmarket_url but only an id for TCGplayer, and a model
+// asked for a TCGplayer link would otherwise go to card_listings (Pro) for
+// one. TCGplayer redirects /product/<id> to the product page, for cards and
+// sealed products alike.
+type Linkable = { tcg_player_id?: number | null; tcgplayer_url?: string | null };
+
+function addLink<T extends Linkable>(item: T): T {
+  if (item.tcgplayer_url !== undefined || item.tcg_player_id == null) return item;
+  return { ...item, tcgplayer_url: `https://www.tcgplayer.com/product/${item.tcg_player_id}` };
+}
+
+function withLinks<T>(value: T): T {
+  const v = value as unknown as { data?: Linkable[] } & Linkable;
+  if (Array.isArray(v.data)) return { ...v, data: v.data.map(addLink) } as T;
+  return addLink(v) as T;
+}
+
+const LINKS =
+  " Includes tcgplayer_url and cardmarket_url product links when the product is on that marketplace; use them when asked for a link.";
+
 export function createServer(client: PkmnPrices): McpServer {
   const server = new McpServer({ name: "pkmnprices", version: VERSION });
 
@@ -86,8 +106,9 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Search cards",
       description:
-        "Find Pokemon TCG cards by name, set, card number, rarity or artist. Returns card ids and basic details without prices; call get_card with an id for prices. " +
-        "To find a specific card, combine name with set_id or number (e.g. name \"Charizard ex\", number \"199\").",
+        "Find Pokemon TCG cards by name, set, card number, rarity or artist. Returns card ids and basic details without prices; call get_card with an id for prices." +
+        LINKS +
+        " To find a specific card, combine name with set_id or number (e.g. name \"Charizard ex\", number \"199\").",
       inputSchema: {
         name: z.string().optional().describe("Substring of the card name."),
         set_id: z.number().int().optional().describe("Only cards in this set. Find set ids with search_sets."),
@@ -105,7 +126,7 @@ export function createServer(client: PkmnPrices): McpServer {
       annotations: READ_ONLY,
     },
     ({ limit: l, ...rest }) =>
-      run(() => client.cards.list(clean({ ...rest, per_page: l ?? DEFAULT_LIMIT })))
+      run(async () => withLinks(await client.cards.list(clean({ ...rest, per_page: l ?? DEFAULT_LIMIT }))))
   );
 
   server.registerTool(
@@ -114,11 +135,11 @@ export function createServer(client: PkmnPrices): McpServer {
       title: "Get card prices",
       description:
         "One card with its current market prices: TCGplayer (USD) and Cardmarket (EUR) by condition and variant. Costs one credit. " +
-        "Prices carry a currency field; never convert between USD and EUR.",
+        "Prices carry a currency field; never convert between USD and EUR." + LINKS,
       inputSchema: { card_id: id("card"), currency },
       annotations: READ_ONLY,
     },
-    ({ card_id, currency: c }) => run(() => client.cards.get(card_id, clean({ currency: c })))
+    ({ card_id, currency: c }) => run(async () => withLinks(await client.cards.get(card_id, clean({ currency: c }))))
   );
 
   server.registerTool(
@@ -170,7 +191,8 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Live marketplace offers for a card",
       description:
-        "Current seller offers for a card on TCGplayer (USD) or Cardmarket (EUR), cheapest first by default. Pro plan and up.",
+        "Current seller offers for a card on TCGplayer (USD) or Cardmarket (EUR), cheapest first by default. Pro plan and up. " +
+        "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_card instead.",
       inputSchema: {
         card_id: id("card"),
         marketplace: z.enum(["tcgplayer", "cardmarket"]),
@@ -239,7 +261,7 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Search sealed products",
       description:
-        "Find sealed products such as booster boxes and Elite Trainer Boxes by name or set. Call get_sealed with an id for prices. Pro plan and up.",
+        "Find sealed products such as booster boxes and Elite Trainer Boxes by name or set. Call get_sealed with an id for prices. Pro plan and up." + LINKS,
       inputSchema: {
         name: z.string().optional().describe("Substring of the product name."),
         set_id: z.number().int().optional().describe("Only products from this set."),
@@ -254,18 +276,18 @@ export function createServer(client: PkmnPrices): McpServer {
       annotations: READ_ONLY,
     },
     ({ limit: l, ...rest }) =>
-      run(() => client.sealed.list(clean({ ...rest, per_page: l ?? DEFAULT_LIMIT })))
+      run(async () => withLinks(await client.sealed.list(clean({ ...rest, per_page: l ?? DEFAULT_LIMIT }))))
   );
 
   server.registerTool(
     "get_sealed",
     {
       title: "Get sealed product prices",
-      description: "One sealed product with its current TCGplayer and Cardmarket market prices. Pro plan and up.",
+      description: "One sealed product with its current TCGplayer and Cardmarket market prices. Pro plan and up." + LINKS,
       inputSchema: { sealed_id: id("sealed product"), currency },
       annotations: READ_ONLY,
     },
-    ({ sealed_id, currency: c }) => run(() => client.sealed.get(sealed_id, clean({ currency: c })))
+    ({ sealed_id, currency: c }) => run(async () => withLinks(await client.sealed.get(sealed_id, clean({ currency: c }))))
   );
 
   server.registerTool(

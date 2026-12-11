@@ -46,7 +46,7 @@ Add this to the client's MCP config (`claude_desktop_config.json`, `.cursor/mcp.
 | Tool | What it returns | Plan |
 |------|-----------------|------|
 | `search_cards` | Cards matching a name, set, number, rarity or artist, with ids | Free |
-| `get_card` | One card with its current prices | Free (USD) |
+| `get_card` | One card with its current prices and TCGplayer and Cardmarket links | Free (USD) |
 | `search_sets` | Sets by name and language | Free |
 | `get_set` | One set and its card count | Free |
 | `get_quota` | Credits used and left today | Free |
