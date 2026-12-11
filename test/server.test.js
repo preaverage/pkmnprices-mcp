@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ForbiddenError } from "@pkmnprices/sdk";
+import { createServer } from "../dist/server.js";
+
+// A stand-in for the SDK client that records each call.
+function fakeClient(overrides = {}) {
+  const calls = [];
+  const rec = (name, result) => (...args) => {
+    calls.push([name, ...args]);
+    return typeof result === "function" ? result(...args) : Promise.resolve(result);
+  };
+  const client = {
+    cards: {
+      list: rec("cards.list", { data: [{ id: 1, name: "Pikachu" }] }),
+      get: rec("cards.get", { id: 1, prices: [] }),
+      priceHistory: rec("cards.priceHistory", { data: [] }),
+      population: rec("cards.population", {}),
+      listings: {
+        ebay: rec("listings.ebay", { data: [] }),
+        tcgplayer: rec("listings.tcgplayer", { data: [] }),
+        cardmarket: rec("listings.cardmarket", { data: [] }),
+      },
+    },
+    sets: { list: rec("sets.list", { data: [] }), get: rec("sets.get", {}) },
+    sealed: {
+      list: rec("sealed.list", { data: [] }),
+      get: rec("sealed.get", {}),
+      priceHistory: rec("sealed.priceHistory", { data: [] }),
+    },
+    quota: rec("quota", { plan: "free" }),
+    ...overrides,
+  };
+  return { client, calls };
+}
+
+async function connect(client) {
+  const server = createServer(client);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const mcp = new Client({ name: "test", version: "0" });
+  await Promise.all([server.connect(a), mcp.connect(b)]);
+  return mcp;
+}
+
+test("lists every tool as read-only", async () => {
+  const mcp = await connect(fakeClient().client);
+  const { tools } = await mcp.listTools();
+  assert.deepEqual(tools.map((t) => t.name).sort(), [
+    "card_listings",
+    "card_population",
+    "card_price_history",
+    "card_sold_comps",
+    "get_card",
+    "get_quota",
+    "get_sealed",
+    "get_set",
+    "sealed_price_history",
+    "search_cards",
+    "search_sealed",
+    "search_sets",
+  ]);
+  for (const t of tools) assert.equal(t.annotations?.readOnlyHint, true, t.name);
+});
+
+test("search_cards sends a small default page and no undefined params", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  const res = await mcp.callTool({ name: "search_cards", arguments: { name: "Pikachu" } });
+  assert.equal(res.isError, undefined);
+  assert.deepEqual(calls, [["cards.list", { name: "Pikachu", per_page: 10 }]]);
+  assert.match(res.content[0].text, /Pikachu/);
+});
+
+test("card_listings routes by marketplace", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  await mcp.callTool({ name: "card_listings", arguments: { card_id: 5, marketplace: "cardmarket", limit: 3 } });
+  assert.deepEqual(calls, [["listings.cardmarket", 5, { limit: 3 }]]);
+});
+
+test("API errors come back as tool errors with the code and docs link", async () => {
+  const err = new ForbiddenError({
+    status: 403,
+    code: "plan_required",
+    message: "Price history needs the Pro plan.",
+    docsUrl: "https://www.pkmnprices.com/pricing",
+    rateLimit: {},
+    retryAfterMs: null,
+  });
+  const { client } = fakeClient();
+  client.cards.priceHistory = () => Promise.reject(err);
+  const mcp = await connect(client);
+  const res = await mcp.callTool({ name: "card_price_history", arguments: { card_id: 1 } });
+  assert.equal(res.isError, true);
+  const body = JSON.parse(res.content[0].text);
+  assert.equal(body.error, "plan_required");
+  assert.equal(body.status, 403);
+  assert.equal(body.docs_url, "https://www.pkmnprices.com/pricing");
+});
+
+test("rejects a missing required argument before calling the API", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  const res = await mcp.callTool({ name: "get_card", arguments: {} });
+  assert.equal(res.isError, true);
+  assert.equal(calls.length, 0);
+});
+
+test("reports the package version", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const server = JSON.parse(await readFile(new URL("../server.json", import.meta.url), "utf8"));
+  const mcp = await connect(fakeClient().client);
+  assert.equal(mcp.getServerVersion().version, pkg.version);
+  assert.equal(server.version, pkg.version);
+  assert.equal(server.packages[0].version, pkg.version);
+});

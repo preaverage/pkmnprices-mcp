@@ -1,0 +1,55 @@
+{
+  "name": "@pkmnprices/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for the PkmnPrices API: Pokemon TCG card and sealed prices, sold eBay comps, live offers and graded population",
+  "license": "MIT",
+  "mcpName": "io.github.preaverage/pkmnprices-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/preaverage/pkmnprices-mcp.git"
+  },
+  "homepage": "https://www.pkmnprices.com/docs",
+  "bugs": {
+    "url": "https://github.com/preaverage/pkmnprices-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "pkmnprices-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "pokemon",
+    "pokemon-tcg",
+    "tcg",
+    "pricing",
+    "tcgplayer",
+    "cardmarket",
+    "ebay"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/server.ts --format esm --target node18 --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@pkmnprices/sdk": "^5.2.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.preaverage/pkmnprices-mcp",
+  "description": "Pokemon TCG card and sealed prices, sold eBay comps, live offers and graded population.",
+  "repository": {
+    "url": "https://github.com/preaverage/pkmnprices-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@pkmnprices/mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "description": "PkmnPrices API key from https://www.pkmnprices.com/dashboard. The Free plan gives 500 credits a day.",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": true,
+          "name": "PKMNPRICES_API_KEY"
+        }
+      ]
+    }
+  ],
+  "title": "PkmnPrices",
+  "websiteUrl": "https://www.pkmnprices.com/docs"
+}
