@@ -33,5 +33,11 @@ jobs:
           curl -sL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.26/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
           ver="$(node -p "require('./package.json').version")"
           node -e "const f='server.json',s=require('./'+f);s.version=s.packages[0].version='$ver';require('fs').writeFileSync(f,JSON.stringify(s,null,2)+'\\n')"
+          # npm takes a few minutes to make a new version visible, and the
+          # registry rejects a version it cannot find on npm.
+          for i in $(seq 1 60); do
+            npm view "@pkmnprices/mcp@$ver" version >/dev/null 2>&1 && break
+            sleep 10
+          done
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
