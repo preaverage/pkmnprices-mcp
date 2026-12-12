@@ -1,6 +1,6 @@
 {
   "name": "@pkmnprices/mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MCP server for the PkmnPrices API: Pokemon TCG card and sealed prices, sold eBay comps, live offers and graded population",
   "license": "MIT",
   "mcpName": "io.github.preaverage/pkmnprices-mcp",
