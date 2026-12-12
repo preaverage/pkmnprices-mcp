@@ -54,7 +54,7 @@ Add this to the client's MCP config (`claude_desktop_config.json`, `.cursor/mcp.
 | `card_sold_comps` | Sold eBay sales of a card | Pro |
 | `card_listings` | Live TCGplayer or Cardmarket offers | Pro |
 | `card_population` | Graded population by grade | Pro |
-| `search_sealed` | Sealed products by name or set | Pro |
+| `search_sealed` | Sealed products by name, set or barcode | Pro |
 | `get_sealed` | One sealed product with its prices | Pro |
 | `sealed_price_history` | Daily prices for a sealed product | Pro |
 
