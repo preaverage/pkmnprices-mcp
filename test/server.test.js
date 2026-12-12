@@ -29,6 +29,11 @@ function fakeClient(overrides = {}) {
       list: rec("sealed.list", { data: [] }),
       get: rec("sealed.get", {}),
       priceHistory: rec("sealed.priceHistory", { data: [] }),
+      listings: {
+        ebay: rec("sealed.listings.ebay", { data: [] }),
+        tcgplayer: rec("sealed.listings.tcgplayer", { data: [] }),
+        cardmarket: rec("sealed.listings.cardmarket", { data: [] }),
+      },
     },
     quota: rec("quota", { plan: "free" }),
     ...overrides,
@@ -56,7 +61,9 @@ test("lists every tool as read-only", async () => {
     "get_quota",
     "get_sealed",
     "get_set",
+    "sealed_listings",
     "sealed_price_history",
+    "sealed_sold_comps",
     "search_cards",
     "search_sealed",
     "search_sets",
@@ -122,6 +129,24 @@ test("card_listings routes by marketplace", async () => {
   const mcp = await connect(client);
   await mcp.callTool({ name: "card_listings", arguments: { card_id: 5, marketplace: "cardmarket", limit: 3 } });
   assert.deepEqual(calls, [["listings.cardmarket", 5, { limit: 3 }]]);
+});
+
+test("sealed_listings routes by marketplace and leaves opened Cardmarket offers out", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  await mcp.callTool({ name: "sealed_listings", arguments: { sealed_id: 572, marketplace: "tcgplayer" } });
+  await mcp.callTool({ name: "sealed_listings", arguments: { sealed_id: 572, marketplace: "cardmarket", limit: 5 } });
+  assert.deepEqual(calls, [
+    ["sealed.listings.tcgplayer", 572, { limit: 10 }],
+    ["sealed.listings.cardmarket", 572, { limit: 5, opened: false }],
+  ]);
+});
+
+test("sealed_sold_comps reads eBay sales for the product", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  await mcp.callTool({ name: "sealed_sold_comps", arguments: { sealed_id: 572, period: "90d" } });
+  assert.deepEqual(calls, [["sealed.listings.ebay", 572, { period: "90d", limit: 10 }]]);
 });
 
 test("API errors come back as tool errors with the code and docs link", async () => {

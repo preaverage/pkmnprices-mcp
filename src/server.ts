@@ -3,7 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PkmnPricesError, type PkmnPrices } from "@pkmnprices/sdk";
 import { z } from "zod";
 
-export const VERSION = "0.1.4";
+export const VERSION = "0.1.5";
 
 // Every item in a response's `data` array costs one credit, so list tools
 // default to a small page. The model can ask for more when it needs them.
@@ -197,6 +197,7 @@ export function createServer(client: PkmnPrices): McpServer {
       description:
         "Copies for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment on Cardmarket. " +
         "Use it for the cheapest available copy or what sellers ask; asks are not sales, so for sold prices use card_sold_comps. " +
+        "TCGplayer custom listings, which often sell another printing or a graded copy, are left out. " +
         "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_card instead. " +
         "Costs one credit per offer returned; pass cursor from the previous response to page. Pro plan and up.",
       inputSchema: {
@@ -298,12 +299,65 @@ export function createServer(client: PkmnPrices): McpServer {
       title: "Get sealed product prices",
       description:
         "One sealed product (booster box, Elite Trainer Box, bundle and so on) by id: name, set, image, barcodes (GTIN-13) and its current market prices, TCGplayer in USD and Cardmarket in EUR, each row with its source and currency. " +
-        "Find the id with search_sealed. Use it for what a product is worth today; for its trend over time use sealed_price_history. " +
+        "Find the id with search_sealed. Use it for what a product is worth today; for its trend over time use sealed_price_history, for boxes for sale now sealed_listings, and for sold boxes sealed_sold_comps. " +
         "Costs one credit; an unknown id returns a not-found error. Pro plan and up." + LINKS,
       inputSchema: { sealed_id: id("sealed product"), currency },
       annotations: READ_ONLY,
     },
     ({ sealed_id, currency: c }) => run(async () => withLinks(await client.sealed.get(sealed_id, clean({ currency: c }))))
+  );
+
+  server.registerTool(
+    "sealed_listings",
+    {
+      title: "Live marketplace offers for a sealed product",
+      description:
+        "Sealed boxes for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment on Cardmarket. " +
+        "Use it for the cheapest available box or what sellers ask; asks are not sales, so for sold prices use sealed_sold_comps. " +
+        "Only offers for the sealed product itself come back: TCGplayer custom listings (opened boxes, loose contents) and Cardmarket offers marked opened are left out. " +
+        "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_sealed instead. " +
+        "Costs one credit per offer returned; pass cursor from the previous response to page. Pro plan and up.",
+      inputSchema: {
+        sealed_id: id("sealed product"),
+        marketplace: z.enum(["tcgplayer", "cardmarket"]),
+        min_price: minPrice,
+        max_price: maxPrice,
+        limit,
+        cursor,
+      },
+      annotations: READ_ONLY,
+    },
+    ({ sealed_id, marketplace, limit: l, ...rest }) => {
+      const params = clean({ ...rest, limit: l ?? DEFAULT_LIMIT });
+      return run(() =>
+        marketplace === "tcgplayer"
+          ? client.sealed.listings.tcgplayer(sealed_id, params)
+          : client.sealed.listings.cardmarket(sealed_id, { ...params, opened: false })
+      );
+    }
+  );
+
+  server.registerTool(
+    "sealed_sold_comps",
+    {
+      title: "Sold eBay comps for a sealed product",
+      description:
+        "Individual sold eBay sales of a sealed product, newest first: title, price in USD, seller country, sold_at and the eBay listing URL. " +
+        "Use it for what a box actually sold for; comps are single sales, so summarize them (median, range, dates) rather than quoting one, and check titles for lots or opened boxes. " +
+        "For daily market prices use sealed_price_history; for boxes for sale now use sealed_listings. " +
+        "Costs one credit per sale returned; pass cursor from the previous response to page. Pro plan and up.",
+      inputSchema: {
+        sealed_id: id("sealed product"),
+        period,
+        min_price: minPrice,
+        max_price: maxPrice,
+        limit,
+        cursor,
+      },
+      annotations: READ_ONLY,
+    },
+    ({ sealed_id, limit: l, ...rest }) =>
+      run(() => client.sealed.listings.ebay(sealed_id, clean({ ...rest, limit: l ?? DEFAULT_LIMIT })))
   );
 
   server.registerTool(
