@@ -3,7 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PkmnPricesError, type PkmnPrices } from "@pkmnprices/sdk";
 import { z } from "zod";
 
-export const VERSION = "0.1.5";
+export const VERSION = "0.1.6";
 
 // Every item in a response's `data` array costs one credit, so list tools
 // default to a small page. The model can ask for more when it needs them.
@@ -39,6 +39,10 @@ const sort = z
   .enum(["price_asc", "price_desc"])
   .optional()
   .describe("Sort by market price.");
+const hasImage = z
+  .boolean()
+  .optional()
+  .describe("Cardmarket only: true for offers with a photo from the seller, false for offers without one.");
 const id = (what: string) => z.number().int().positive().describe(`The ${what} id from PkmnPrices.`);
 
 // Drops undefined keys so the SDK never sends `?name=undefined`.
@@ -75,6 +79,11 @@ async function run(call: () => Promise<unknown>): Promise<CallToolResult> {
     return failure(err);
   }
 }
+
+// Dropping the filter instead would pass unfiltered offers off as filtered.
+const PHOTOS_CARDMARKET_ONLY = new Error(
+  "has_image works on Cardmarket only; TCGplayer offers carry no seller photos. Drop it or use marketplace cardmarket."
+);
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -195,10 +204,11 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Live marketplace offers for a card",
       description:
-        "Copies for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment on Cardmarket. " +
+        "Copies for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment and photo (image_url, image_thumbnail_url) on Cardmarket. " +
         "Use it for the cheapest available copy or what sellers ask; asks are not sales, so for sold prices use card_sold_comps. " +
         "TCGplayer custom listings, which often sell another printing or a graded copy, are left out. " +
         "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_card instead. " +
+        "Photos belong to the sellers: show one only with its offer, and expect a 404 once the offer is gone. " +
         "Costs one credit per offer returned; pass cursor from the previous response to page. Pro plan and up.",
       inputSchema: {
         card_id: id("card"),
@@ -206,17 +216,19 @@ export function createServer(client: PkmnPrices): McpServer {
         condition: z.string().optional().describe("Exact condition as the marketplace spells it."),
         min_price: minPrice,
         max_price: maxPrice,
+        has_image: hasImage,
         limit,
         cursor,
       },
       annotations: READ_ONLY,
     },
-    ({ card_id, marketplace, limit: l, ...rest }) => {
+    ({ card_id, marketplace, has_image, limit: l, ...rest }) => {
+      if (marketplace === "tcgplayer" && has_image !== undefined) return failure(PHOTOS_CARDMARKET_ONLY);
       const params = clean({ ...rest, limit: l ?? DEFAULT_LIMIT });
       return run(() =>
         marketplace === "tcgplayer"
           ? client.cards.listings.tcgplayer(card_id, params)
-          : client.cards.listings.cardmarket(card_id, params)
+          : client.cards.listings.cardmarket(card_id, { ...params, ...clean({ has_image }) })
       );
     }
   );
@@ -312,27 +324,30 @@ export function createServer(client: PkmnPrices): McpServer {
     {
       title: "Live marketplace offers for a sealed product",
       description:
-        "Sealed boxes for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment on Cardmarket. " +
+        "Sealed boxes for sale right now on TCGplayer (USD) or Cardmarket (EUR), cheapest first: price, condition, language, quantity, seller and seller country, plus shipping on TCGplayer and the seller's comment and photo (image_url, image_thumbnail_url) on Cardmarket. " +
         "Use it for the cheapest available box or what sellers ask; asks are not sales, so for sold prices use sealed_sold_comps. " +
         "Only offers for the sealed product itself come back: TCGplayer custom listings (opened boxes, loose contents) and Cardmarket offers marked opened are left out. " +
         "For a link to the product page, use the tcgplayer_url or cardmarket_url from get_sealed instead. " +
+        "Photos belong to the sellers: show one only with its offer, and expect a 404 once the offer is gone. " +
         "Costs one credit per offer returned; pass cursor from the previous response to page. Pro plan and up.",
       inputSchema: {
         sealed_id: id("sealed product"),
         marketplace: z.enum(["tcgplayer", "cardmarket"]),
         min_price: minPrice,
         max_price: maxPrice,
+        has_image: hasImage,
         limit,
         cursor,
       },
       annotations: READ_ONLY,
     },
-    ({ sealed_id, marketplace, limit: l, ...rest }) => {
+    ({ sealed_id, marketplace, has_image, limit: l, ...rest }) => {
+      if (marketplace === "tcgplayer" && has_image !== undefined) return failure(PHOTOS_CARDMARKET_ONLY);
       const params = clean({ ...rest, limit: l ?? DEFAULT_LIMIT });
       return run(() =>
         marketplace === "tcgplayer"
           ? client.sealed.listings.tcgplayer(sealed_id, params)
-          : client.sealed.listings.cardmarket(sealed_id, { ...params, opened: false })
+          : client.sealed.listings.cardmarket(sealed_id, { ...params, ...clean({ has_image }), opened: false })
       );
     }
   );

@@ -52,11 +52,11 @@ Add this to the client's MCP config (`claude_desktop_config.json`, `.cursor/mcp.
 | `get_quota` | Credits used and left today | Free |
 | `card_price_history` | Daily prices for a card | Pro |
 | `card_sold_comps` | Sold eBay sales of a card | Pro |
-| `card_listings` | Live TCGplayer or Cardmarket offers | Pro |
+| `card_listings` | Live TCGplayer or Cardmarket offers; `has_image` keeps Cardmarket offers with a seller photo | Pro |
 | `card_population` | Graded population by grade | Pro |
 | `search_sealed` | Sealed products by name, set or barcode | Pro |
 | `get_sealed` | One sealed product with its prices | Pro |
-| `sealed_listings` | Live TCGplayer or Cardmarket offers for a sealed product | Pro |
+| `sealed_listings` | Live TCGplayer or Cardmarket offers for a sealed product; `has_image` works here too | Pro |
 | `sealed_sold_comps` | Individual sold eBay sales of a sealed product | Pro |
 | `sealed_price_history` | Daily prices for a sealed product | Pro |
 

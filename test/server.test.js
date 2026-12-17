@@ -142,6 +142,26 @@ test("sealed_listings routes by marketplace and leaves opened Cardmarket offers 
   ]);
 });
 
+test("has_image reaches Cardmarket and is refused for TCGplayer", async () => {
+  const { client, calls } = fakeClient();
+  const mcp = await connect(client);
+  const call = (name, args) => mcp.callTool({ name, arguments: args });
+  await call("card_listings", { card_id: 5, marketplace: "cardmarket", has_image: true });
+  await call("sealed_listings", { sealed_id: 572, marketplace: "cardmarket", has_image: false });
+  const refused = [
+    await call("card_listings", { card_id: 5, marketplace: "tcgplayer", has_image: true }),
+    await call("sealed_listings", { sealed_id: 572, marketplace: "tcgplayer", has_image: true }),
+  ];
+  assert.deepEqual(calls, [
+    ["listings.cardmarket", 5, { limit: 10, has_image: true }],
+    ["sealed.listings.cardmarket", 572, { limit: 10, has_image: false, opened: false }],
+  ]);
+  for (const res of refused) {
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /Cardmarket only/);
+  }
+});
+
 test("sealed_sold_comps reads eBay sales for the product", async () => {
   const { client, calls } = fakeClient();
   const mcp = await connect(client);
